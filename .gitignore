@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 build/
+AppDir/
 *.AppImage
 *.AppDir/
 .env

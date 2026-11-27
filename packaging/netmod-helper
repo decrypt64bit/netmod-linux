@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # NetMod Linux privileged helper.
 #
 # Only the small set of operations that need CAP_NET_ADMIN run through this
@@ -51,7 +51,9 @@ tun_up() {
     [ -n "$iface" ] && [ -n "$t2s" ] || fail "usage: tun-up IFACE ADDR MTU PORT DNS TUN2SOCKS [PROXY_HOST]"
     [ -x "$t2s" ] || fail "tun2socks binary is not executable: $t2s"
 
-    read -r gateway main_iface <<< "$(default_route)"
+    read -r gateway main_iface <<ROUTE_EOF
+$(default_route)
+ROUTE_EOF
     echo "$gateway $main_iface" > "$STATE_DIR/route"
 
     # tun2socks v2 creates the TUN device itself via -device tun://NAME.
@@ -112,7 +114,9 @@ wg_up() {
     [ -x "$wg_bin" ] || fail "wg binary is not executable: $wg_bin"
     [ -f "$config" ] || fail "missing WireGuard config"
 
-    read -r gateway main_iface <<< "$(default_route)"
+    read -r gateway main_iface <<ROUTE_EOF
+$(default_route)
+ROUTE_EOF
     echo "$gateway $main_iface" > "$STATE_DIR/route"
 
     ip link add dev "$iface" type wireguard || fail "could not create WireGuard interface"

@@ -4,7 +4,7 @@ script: |
   echo "AppDir prepared by scripts/prepare-appdir.sh"
 
 AppDir:
-  path: ./build/AppDir
+  path: ./AppDir
 
   app_info:
     id: netmod-linux
@@ -37,6 +37,7 @@ AppDir:
       - iproute2
       - ca-certificates
       - bash
+      - dash
     exclude:
       - '*gcc*'
       - '*g++*'
@@ -52,10 +53,7 @@ AppDir:
       - usr/lib/python3.10/tkinter
 
   after_bundle: |
-    # Make the launcher and helper executable inside the AppImage.
-    chmod 755 "$APPDIR/usr/bin/netmod-linux" || true
-    chmod 755 "$APPDIR/usr/libexec/netmod-linux/netmod-helper" || true
-    # AppImage runtime sets APPDIR; keep a copy for the Python code.
+    # Permissions are set by scripts/prepare-appdir.sh before bundling.
     echo "Bundled sources and engines."
 
 AppImage:

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APPDIR="$ROOT/build/AppDir"
+APPDIR="$ROOT/AppDir"
 mkdir -p \
     "$APPDIR/usr/bin" \
     "$APPDIR/usr/share/applications" \

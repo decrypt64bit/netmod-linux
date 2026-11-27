@@ -29,8 +29,11 @@ without installation or dependency hell.
 
 ## Download & run
 
+Latest release: **[netmod-0.1.0-x86_64.AppImage](https://github.com/decrypt64bit/netmod-linux/releases/download/v0.1.0/netmod-0.1.0-x86_64.AppImage)** (~75 MiB).
+
 ```bash
-wget -O netmod.AppImage <release-url>
+wget -O netmod.AppImage \
+  https://github.com/decrypt64bit/netmod-linux/releases/download/v0.1.0/netmod-0.1.0-x86_64.AppImage
 chmod +x netmod.AppImage
 ./netmod.AppImage
 ```

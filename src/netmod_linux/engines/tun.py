@@ -1,18 +1,10 @@
 """System-wide TUN mode through the root helper and tun2socks."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Callable
 
-from ..utils import bundled_binary, root_command, run
+from ..utils import bundled_binary, helper_path, root_command, run
 from .common import HelperProcess, interface_exists
-
-
-def helper_path() -> str:
-    local = Path(__file__).resolve().parents[3] / "packaging" / "netmod-helper"
-    if local.is_file():
-        return str(local)
-    return "/usr/libexec/netmod-linux/netmod-helper"
 
 
 def start(settings: Any, log: Callable[[str], None], proxy_host: str = "") -> HelperProcess:

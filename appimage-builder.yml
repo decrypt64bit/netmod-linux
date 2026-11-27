@@ -26,8 +26,10 @@ AppDir:
       - python3-minimal
       - libpython3.10-minimal
       - libpython3.10-stdlib
-      - python3-pyqt6
-      - python3-pyqt6.qtsvg
+      - python3-pyqt5
+      - python3-pyqt5.qtsvg
+      - libxcb-cursor0
+      - libxkbcommon-x11-0
       - python3-paramiko
       - python3-cryptography
       - python3-cffi-backend
@@ -44,7 +46,7 @@ AppDir:
       - usr/share/doc
       - usr/share/man
       - usr/share/locale
-      - usr/lib/python3/dist-packages/PyQt6/examples
+      - usr/lib/python3/dist-packages/PyQt5/examples
       - usr/lib/python3.10/test
       - usr/lib/python3.10/idlelib
       - usr/lib/python3.10/tkinter

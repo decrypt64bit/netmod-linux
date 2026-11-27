@@ -106,7 +106,7 @@ src/netmod_linux/
   settings.py        XDG settings + profile store
   system_proxy.py    GNOME/KDE/environment proxy integration
   engines/           xray, ssh_tunnel, dnstt, ssr, wireguard, tun
-  ui/                PyQt6 interface
+  ui/                PyQt5/PyQt6 interface (auto-detected)
 packaging/           launcher, desktop file, privileged helper
 scripts/             engine download + AppDir assembly
 ```
@@ -124,4 +124,4 @@ scripts/             engine download + AppDir assembly
 
 MIT for the Python/UI code. Bundled third-party components keep their own
 licenses: Xray-core (MPL 2.0), tun2socks (MIT), dnstt (CC0), paramiko (LGPL),
-PyQt6 (GPLv3), Qt (LGPLv3/GPLv3). See `LICENSE` for details.
+PyQt5 (GPLv3), Qt (LGPLv3/GPLv3). See `LICENSE` for details.

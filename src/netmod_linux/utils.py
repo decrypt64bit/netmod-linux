@@ -27,6 +27,23 @@ def resource_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "resources"
 
 
+def helper_path() -> str:
+    """Locate the privileged helper both in the source tree and in an AppImage."""
+    appdir = os.environ.get("APPDIR")
+    if appdir:
+        candidate = Path(appdir) / "usr/libexec/netmod-linux/netmod-helper"
+        if candidate.is_file():
+            return str(candidate)
+    here = Path(__file__).resolve()
+    # AppDir: usr/share/netmod/netmod_linux/utils.py -> parents[2]/packaging
+    # Source: src/netmod_linux/utils.py            -> parents[2]/packaging
+    for parent_index in (2, 3):
+        candidate = here.parents[parent_index] / "packaging" / "netmod-helper"
+        if candidate.is_file():
+            return str(candidate)
+    return "/usr/libexec/netmod-linux/netmod-helper"
+
+
 def bundled_binary(name: str) -> Optional[str]:
     candidate = resource_dir() / "bin" / name
     if candidate.is_file() and os.access(str(candidate), os.X_OK):

@@ -5,15 +5,23 @@ import json
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QAction, QFont, QIcon, QTextCursor
-from PyQt6.QtWidgets import (
-    QAbstractItemView,
+from .qt import (
+    BOX_CANCEL,
+    BOX_OK,
+    BUTTON_NO,
+    BUTTON_YES,
+    CURSOR_END,
+    DIALOG_ACCEPTED,
+    ITEM_USER_ROLE,
+    SELECT_SINGLE,
+    TRAY_DOUBLE_CLICK,
+    QAction,
     QApplication,
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
+    QFont,
     QFormLayout,
     QFrame,
     QGridLayout,
@@ -23,15 +31,21 @@ from PyQt6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
+    QObject,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QSpinBox,
     QSystemTrayIcon,
     QTextEdit,
+    QThread,
+    QTimer,
     QVBoxLayout,
     QWidget,
+    pyqtSignal,
+    pyqtSlot,
 )
 
 from .. import parsers
@@ -107,7 +121,7 @@ class ImportDialog(QDialog):
         row.addStretch(1)
         layout.addLayout(row)
         buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+            BOX_OK | BOX_CANCEL
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -192,7 +206,7 @@ class SettingsDialog(QDialog):
         form.addRow("Privilege helper", self.fields["root_backend"])
 
         buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+            BOX_OK | BOX_CANCEL
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -264,7 +278,7 @@ class MainWindow(QMainWindow):
         side.addWidget(self.search)
 
         self.profile_list = QListWidget()
-        self.profile_list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.profile_list.setSelectionMode(SELECT_SINGLE)
         self.profile_list.currentItemChanged.connect(self._on_profile_changed)
         self.profile_list.itemDoubleClicked.connect(lambda _: self.connect_action())
         side.addWidget(self.profile_list, stretch=1)
@@ -441,8 +455,6 @@ class MainWindow(QMainWindow):
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self.tray = QSystemTrayIcon(icon("power", "#22c7d6", 32), self)
-        from PyQt6.QtWidgets import QMenu
-
         menu = QMenu()
         show = menu.addAction("Show window")
         show.triggered.connect(self.show)
@@ -453,7 +465,7 @@ class MainWindow(QMainWindow):
         self.tray.setContextMenu(menu)
         self.tray.activated.connect(
             lambda reason: self.show()
-            if reason == QSystemTrayIcon.ActivationReason.DoubleClick
+            if reason == TRAY_DOUBLE_CLICK
             else None
         )
         self.tray.show()
@@ -469,7 +481,7 @@ class MainWindow(QMainWindow):
             item = QListWidgetItem(
                 f"{profile.name}\n{profile.protocol}  ·  {profile.server}:{profile.port}"
             )
-            item.setData(Qt.ItemDataRole.UserRole, profile.id)
+            item.setData(ITEM_USER_ROLE, profile.id)
             if profile.ping is not None:
                 item.setToolTip(f"{profile.name}\nLatency: {profile.ping} ms")
             self.profile_list.addItem(item)
@@ -481,7 +493,7 @@ class MainWindow(QMainWindow):
 
     def _selected_id(self) -> str:
         item = self.profile_list.currentItem()
-        return str(item.data(Qt.ItemDataRole.UserRole)) if item else ""
+        return str(item.data(ITEM_USER_ROLE)) if item else ""
 
     def _selected_profile(self) -> Optional[Profile]:
         profile_id = self._selected_id()
@@ -538,7 +550,7 @@ class MainWindow(QMainWindow):
 
     def import_action(self) -> None:
         dialog = ImportDialog(self)
-        if dialog.exec() != QDialog.DialogCode.Accepted:
+        if dialog.exec() != DIALOG_ACCEPTED:
             return
         try:
             profiles = dialog.profiles()
@@ -596,9 +608,9 @@ class MainWindow(QMainWindow):
             self,
             "Remove profile",
             f"Remove '{profile.name}'?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            BUTTON_YES | BUTTON_NO,
         )
-        if reply == QMessageBox.StandardButton.Yes:
+        if reply == BUTTON_YES:
             self.controller.remove_profile(profile.id)
             self.refresh_profiles()
 
@@ -620,7 +632,7 @@ class MainWindow(QMainWindow):
     def _on_ping_result(self, profile_id: str, ping: object) -> None:
         for index in range(self.profile_list.count()):
             item = self.profile_list.item(index)
-            if item.data(Qt.ItemDataRole.UserRole) != profile_id:
+            if item.data(ITEM_USER_ROLE) != profile_id:
                 continue
             name = item.text().split("\n")[0]
             detail = f"{ping} ms" if ping is not None else "timeout"
@@ -629,7 +641,7 @@ class MainWindow(QMainWindow):
 
     def settings_action(self) -> None:
         dialog = SettingsDialog(self.controller, self)
-        if dialog.exec() == QDialog.DialogCode.Accepted:
+        if dialog.exec() == DIALOG_ACCEPTED:
             self.mode_combo.setCurrentText(
                 str(self.controller.settings.get("mode", "socks"))
             )
@@ -709,7 +721,7 @@ class MainWindow(QMainWindow):
             for line in lines[self._shown_logs :]:
                 self.log_view.append(line)
             self._shown_logs = len(lines)
-            self.log_view.moveCursor(QTextCursor.MoveOperation.End)
+            self.log_view.moveCursor(CURSOR_END)
 
     @staticmethod
     def _format_uptime(seconds: int) -> str:

@@ -1,12 +1,11 @@
 """WireGuard engine using the vendored `wg` tool via a root helper."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Callable
 
 from .. import settings as settings_mod
 from ..models import Profile
-from ..utils import bundled_binary, root_command, run
+from ..utils import bundled_binary, helper_path, root_command, run
 from .common import HelperProcess, interface_exists
 
 
@@ -60,12 +59,10 @@ def start(
     path.write_text(build_config(profile, settings), encoding="utf-8")
     path.chmod(0o600)
 
-    helper = Path(__file__).resolve().parents[3] / "packaging" / "netmod-helper"
-    if not helper.is_file():
-        helper = Path("/usr/libexec/netmod-linux/netmod-helper")
+    helper = helper_path()
     log(f"Starting WireGuard interface {iface}")
     code, output = run(
-        root_command([str(helper), "wg-up", str(path), iface, wg_binary]), timeout=45
+        root_command([helper, "wg-up", str(path), iface, wg_binary]), timeout=45
     )
     if output.strip():
         log(output.strip())
@@ -73,7 +70,7 @@ def start(
         raise RuntimeError(f"WireGuard setup failed (exit {code})")
     log(f"WireGuard interface {iface} is up")
     return HelperProcess(
-        [str(helper), "wg-down", iface],
+        [helper, "wg-down", iface],
         lambda: interface_exists(iface),
         log,
     )

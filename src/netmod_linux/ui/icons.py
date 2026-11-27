@@ -1,8 +1,7 @@
 """Tiny inline SVG icon set (no external icon theme required)."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QByteArray, Qt
-from PyQt6.QtGui import QIcon, QPainter, QPixmap
+from .qt import QByteArray, QIcon, QPainter, QPixmap, QSvgRenderer, TRANSPARENT
 
 PATHS = {
     "add": "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
@@ -44,15 +43,9 @@ def icon(name: str, color: str = "#9fd8e2", size: int = 20) -> QIcon:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
         f'viewBox="0 0 24 24"><path fill="{color}" d="{path}"/></svg>'
     )
-    renderer = None
-    try:
-        from PyQt6.QtSvg import QSvgRenderer
-
-        renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
-    except ImportError:
-        pass
+    renderer = QSvgRenderer(QByteArray(svg.encode("utf-8")))
     pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
+    pixmap.fill(TRANSPARENT)
     if renderer is not None and renderer.isValid():
         painter = QPainter(pixmap)
         renderer.render(painter)

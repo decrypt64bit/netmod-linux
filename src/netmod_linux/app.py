@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import sys
 
-from PyQt6.QtWidgets import QApplication
+from .ui.qt import QApplication
 
 from .core import Controller
 from .settings import Settings

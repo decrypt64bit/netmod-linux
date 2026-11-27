@@ -16,7 +16,8 @@ cp -r "$ROOT/src/netmod_linux" "$APPDIR/usr/share/netmod/"
 cp -r "$ROOT/packaging" "$APPDIR/usr/share/netmod/"
 cp -r "$ROOT/build/resources/." "$APPDIR/usr/share/netmod/resources/"
 
-install -m 0755 "$ROOT/packaging/netmod-linux" "$APPDIR/usr/bin/netmod-linux"
+# The AppImage entry point must be an ELF binary, not a shell script.
+gcc -O2 -Wall -o "$APPDIR/usr/bin/netmod-linux" "$ROOT/packaging/netmod-launcher.c"
 install -m 0755 "$ROOT/packaging/netmod-helper" \
     "$APPDIR/usr/libexec/netmod-linux/netmod-helper"
 install -m 0644 "$ROOT/packaging/netmod-linux.desktop" \

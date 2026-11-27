@@ -57,7 +57,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            python3-pip curl jq unzip zip patchelf librsvg2-bin \
+            python3-pip curl jq unzip zip patchelf librsvg2-bin gcc \
             desktop-file-utils file binutils
           python3 -m pip install --upgrade appimage-builder
           # appimage-builder parses apt versions like "1.21.1ubuntu2",

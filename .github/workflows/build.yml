@@ -39,6 +39,9 @@ jobs:
             python3-pip curl jq unzip zip patchelf librsvg2-bin \
             desktop-file-utils file binutils
           python3 -m pip install --upgrade appimage-builder
+          # appimage-builder parses apt versions like "1.21.1ubuntu2",
+          # which newer packaging releases reject.
+          python3 -m pip install 'packaging==21.3'
 
       - name: Fetch native engines
         run: bash scripts/fetch-engines.sh

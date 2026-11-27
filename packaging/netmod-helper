@@ -54,18 +54,22 @@ tun_up() {
     read -r gateway main_iface <<< "$(default_route)"
     echo "$gateway $main_iface" > "$STATE_DIR/route"
 
-    ip tuntap add dev "$iface" mode tun || fail "could not create TUN device (missing kernel support?)"
-    ip addr add "$addr" dev "$iface" || fail "could not assign $addr to $iface"
-    ip link set dev "$iface" mtu "$mtu"
-    ip link set dev "$iface" up || fail "could not bring up $iface"
-
-    nohup "$t2s" -tun-name "$iface" -proxy "socks5://127.0.0.1:$port" \
-        -tun-ipv4 -loglevel info > "$STATE_DIR/tun2socks.log" 2>&1 &
+    # tun2socks v2 creates the TUN device itself via -device tun://NAME.
+    nohup "$t2s" -device "tun://$iface" -mtu "$mtu" \
+        -proxy "socks5://127.0.0.1:$port" -loglevel info \
+        > "$STATE_DIR/tun2socks.log" 2>&1 &
     echo $! > "$STATE_DIR/tun2socks.pid"
-    sleep 2
-    if ! kill -0 "$(cat "$STATE_DIR/tun2socks.pid")" 2>/dev/null; then
-        fail "tun2socks exited early: $(tail -n 5 "$STATE_DIR/tun2socks.log")"
-    fi
+
+    local ready=0
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        if [ -d "/sys/class/net/$iface" ]; then ready=1; break; fi
+        if ! kill -0 "$(cat "$STATE_DIR/tun2socks.pid")" 2>/dev/null; then break; fi
+        sleep 1
+    done
+    [ "$ready" = 1 ] || fail "tun2socks did not create $iface: $(tail -n 5 "$STATE_DIR/tun2socks.log")"
+
+    ip addr add "$addr" dev "$iface" || fail "could not assign $addr to $iface"
+    ip link set dev "$iface" up || fail "could not bring up $iface"
 
     # Keep the proxy endpoint reachable through the physical interface.
     if [ -n "$proxy_host" ] && [ -n "$gateway" ] && [ -n "$main_iface" ]; then

@@ -16,6 +16,17 @@ def main() -> int:
 
         print(f"NetMod Linux {__version__}")
         return 0
+    if "--self-test" in sys.argv[1:]:
+        app = QApplication.instance() or QApplication(sys.argv)
+        from .core import Controller
+        from .settings import Settings
+        from .ui.main_window import MainWindow
+
+        window = MainWindow(Controller(Settings()))
+        window.show()
+        app.processEvents()
+        print("self-test OK")
+        return 0
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("NetMod Linux")
     app.setOrganizationName("netmod-linux")

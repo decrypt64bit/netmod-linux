@@ -81,6 +81,8 @@ jobs:
           IMAGE=$(ls ./*.AppImage | head -n1)
           chmod +x "$IMAGE"
           "$IMAGE" --appimage-extract-and-run --version
+          QT_QPA_PLATFORM=offscreen XDG_RUNTIME_DIR=/tmp \
+            "$IMAGE" --appimage-extract-and-run --self-test
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

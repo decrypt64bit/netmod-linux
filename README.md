@@ -87,7 +87,7 @@ the importer reports this clearly instead of failing silently.
 On any Linux machine:
 
 ```bash
-sudo apt install python3 python3-pip curl jq unzip patchelf librsvg2-bin git
+sudo apt install python3 python3-pip curl jq unzip patchelf librsvg2-bin git gcc
 python3 -m pip install appimage-builder
 bash scripts/fetch-engines.sh
 bash scripts/prepare-appdir.sh

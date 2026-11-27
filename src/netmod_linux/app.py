@@ -11,6 +11,11 @@ from .ui.main_window import MainWindow
 
 
 def main() -> int:
+    if "--version" in sys.argv[1:]:
+        from . import __version__
+
+        print(f"NetMod Linux {__version__}")
+        return 0
     app = QApplication.instance() or QApplication(sys.argv)
     app.setApplicationName("NetMod Linux")
     app.setOrganizationName("netmod-linux")

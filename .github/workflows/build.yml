@@ -31,7 +31,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-pyqt5 python3-pyqt5.qtsvg python3-paramiko
           python3 - <<'PY'
-          from PyQt6.QtWidgets import QApplication
+          from netmod_linux.ui.qt import QApplication, QT_BINDING
+          print("Qt binding:", QT_BINDING)
           from netmod_linux.core import Controller
           from netmod_linux.settings import Settings
           from netmod_linux.ui.main_window import MainWindow
@@ -74,6 +75,12 @@ jobs:
           appimage-builder --recipe appimage-builder.yml --skip-tests
           ls -lh ./*.AppImage
           file ./*.AppImage
+
+      - name: Verify the AppImage starts
+        run: |
+          IMAGE=$(ls ./*.AppImage | head -n1)
+          chmod +x "$IMAGE"
+          "$IMAGE" --appimage-extract-and-run --version
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

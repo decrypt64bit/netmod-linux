@@ -11,6 +11,7 @@ mkdir -p \
     "$APPDIR/usr/libexec/netmod-linux" \
     "$APPDIR/usr/share/netmod"
 
+mkdir -p "$APPDIR/usr/share/netmod/resources"
 cp -r "$ROOT/src/netmod_linux" "$APPDIR/usr/share/netmod/"
 cp -r "$ROOT/packaging" "$APPDIR/usr/share/netmod/"
 cp -r "$ROOT/build/resources/." "$APPDIR/usr/share/netmod/resources/"

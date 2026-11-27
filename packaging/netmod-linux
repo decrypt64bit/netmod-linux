@@ -1,0 +1,25 @@
+#!/bin/sh
+# AppImage / AppDir launcher.
+APPDIR="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
+export APPDIR
+
+export PATH="$APPDIR/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$APPDIR/usr/lib:$APPDIR/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+export PYTHONHOME="$APPDIR/usr"
+export PYTHONPATH="$APPDIR/usr/share/netmod:$APPDIR/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-}"
+export NETMOD_RESOURCE_DIR="$APPDIR/usr/share/netmod/resources"
+
+for plugin_dir in \
+    "$APPDIR/usr/lib/x86_64-linux-gnu/qt6/plugins" \
+    "$APPDIR/usr/lib/qt6/plugins" \
+    "$APPDIR/usr/plugins"; do
+    if [ -d "$plugin_dir" ]; then
+        export QT_PLUGIN_PATH="$plugin_dir${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    fi
+done
+if [ -n "${QT_PLUGIN_PATH:-}" ]; then
+    export QT_QPA_PLATFORM_PLUGIN_PATH="$QT_PLUGIN_PATH/platforms"
+fi
+
+exec python3 -m netmod_linux "$@"

@@ -1,0 +1,60 @@
+version: 1
+
+script: |
+  echo "AppDir prepared by scripts/prepare-appdir.sh"
+
+AppDir:
+  path: ./build/AppDir
+
+  app_info:
+    id: netmod-linux
+    name: netmod
+    icon: netmod-linux
+    version: 0.1.0
+    exec: usr/bin/netmod-linux
+    exec_args: $@
+
+  apt:
+    arch: amd64
+    sources:
+      - sourceline: 'deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy main restricted universe multiverse'
+        key_url: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x871920D1991BC93C'
+      - sourceline: 'deb [arch=amd64] http://archive.ubuntu.com/ubuntu/ jammy-updates main restricted universe multiverse'
+        key_url: 'https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x871920D1991BC93C'
+    include:
+      - python3
+      - python3-minimal
+      - libpython3.10-minimal
+      - libpython3.10-stdlib
+      - python3-pyqt6
+      - python3-pyqt6.qtsvg
+      - python3-paramiko
+      - python3-cryptography
+      - python3-cffi-backend
+      - wireguard-tools
+      - iproute2
+      - ca-certificates
+      - bash
+    exclude:
+      - '*gcc*'
+      - '*g++*'
+
+  files:
+    exclude:
+      - usr/share/doc
+      - usr/share/man
+      - usr/share/locale
+      - usr/lib/python3/dist-packages/PyQt6/examples
+      - usr/lib/python3.10/test
+      - usr/lib/python3.10/idlelib
+      - usr/lib/python3.10/tkinter
+
+  after_bundle: |
+    # Make the launcher and helper executable inside the AppImage.
+    chmod 755 "$APPDIR/usr/bin/netmod-linux" || true
+    chmod 755 "$APPDIR/usr/libexec/netmod-linux/netmod-helper" || true
+    # AppImage runtime sets APPDIR; keep a copy for the Python code.
+    echo "Bundled sources and engines."
+
+AppImage:
+  arch: x86_64

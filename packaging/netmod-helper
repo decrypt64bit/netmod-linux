@@ -1,0 +1,169 @@
+#!/bin/bash
+# NetMod Linux privileged helper.
+#
+# Only the small set of operations that need CAP_NET_ADMIN run through this
+# script. It is invoked through pkexec (or sudo) by the GUI. No user config is
+# interpreted as shell code; values are passed as positional arguments.
+set -u
+
+STATE_DIR=/run/netmod-helper
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+
+fail() { echo "netmod-helper: $*" >&2; exit 1; }
+
+need_ip() { command -v ip >/dev/null 2>&1 || fail "'ip' (iproute2) is required on the host"; }
+
+default_route() {
+    ip route show default 2>/dev/null | awk '/default/ {print $3, $5; exit}'
+}
+
+dns_up() {
+    local iface="$1" dns="$2"
+    [ -n "$dns" ] || return 0
+    if command -v resolvectl >/dev/null 2>&1; then
+        resolvectl dns "$iface" "$dns" >/dev/null 2>&1 || true
+        resolvectl domain "$iface" '~.' >/dev/null 2>&1 || true
+        echo "systemd-resolved" > "$STATE_DIR/dns-method"
+    elif [ -w /etc/resolv.conf ]; then
+        if [ ! -f "$STATE_DIR/resolv.conf.bak" ]; then
+            cp /etc/resolv.conf "$STATE_DIR/resolv.conf.bak" 2>/dev/null || true
+        fi
+        printf 'nameserver %s\n' "$dns" > /etc/resolv.conf 2>/dev/null || true
+        echo "resolv.conf" > "$STATE_DIR/dns-method"
+    fi
+}
+
+dns_down() {
+    local iface="$1"
+    method=$(cat "$STATE_DIR/dns-method" 2>/dev/null || true)
+    if [ "$method" = "systemd-resolved" ] && command -v resolvectl >/dev/null 2>&1; then
+        resolvectl revert "$iface" >/dev/null 2>&1 || true
+    elif [ "$method" = "resolv.conf" ] && [ -f "$STATE_DIR/resolv.conf.bak" ]; then
+        cp "$STATE_DIR/resolv.conf.bak" /etc/resolv.conf 2>/dev/null || true
+        rm -f "$STATE_DIR/resolv.conf.bak"
+    fi
+    rm -f "$STATE_DIR/dns-method"
+}
+
+tun_up() {
+    need_ip
+    local iface="$1" addr="$2" mtu="$3" port="$4" dns="$5" t2s="$6" proxy_host="${7:-}"
+    [ -n "$iface" ] && [ -n "$t2s" ] || fail "usage: tun-up IFACE ADDR MTU PORT DNS TUN2SOCKS [PROXY_HOST]"
+    [ -x "$t2s" ] || fail "tun2socks binary is not executable: $t2s"
+
+    read -r gateway main_iface <<< "$(default_route)"
+    echo "$gateway $main_iface" > "$STATE_DIR/route"
+
+    ip tuntap add dev "$iface" mode tun || fail "could not create TUN device (missing kernel support?)"
+    ip addr add "$addr" dev "$iface" || fail "could not assign $addr to $iface"
+    ip link set dev "$iface" mtu "$mtu"
+    ip link set dev "$iface" up || fail "could not bring up $iface"
+
+    nohup "$t2s" -tun-name "$iface" -proxy "socks5://127.0.0.1:$port" \
+        -tun-ipv4 -loglevel info > "$STATE_DIR/tun2socks.log" 2>&1 &
+    echo $! > "$STATE_DIR/tun2socks.pid"
+    sleep 2
+    if ! kill -0 "$(cat "$STATE_DIR/tun2socks.pid")" 2>/dev/null; then
+        fail "tun2socks exited early: $(tail -n 5 "$STATE_DIR/tun2socks.log")"
+    fi
+
+    # Keep the proxy endpoint reachable through the physical interface.
+    if [ -n "$proxy_host" ] && [ -n "$gateway" ] && [ -n "$main_iface" ]; then
+        local proxy_ip
+        proxy_ip=$(getent ahostsv4 "$proxy_host" 2>/dev/null | awk 'NR==1 {print $1}')
+        if [ -n "$proxy_ip" ]; then
+            ip route replace "$proxy_ip/32" via "$gateway" dev "$main_iface" 2>/dev/null || true
+            echo "$proxy_ip" > "$STATE_DIR/proxy-ip"
+        fi
+    fi
+
+    ip route replace 0.0.0.0/1 dev "$iface"
+    ip route replace 128.0.0.0/1 dev "$iface"
+    dns_up "$iface" "$dns"
+    echo "$iface" > "$STATE_DIR/iface"
+    echo "TUN $iface up; traffic routed through 127.0.0.1:$port"
+}
+
+tun_down() {
+    local iface="$1"
+    dns_down "$iface"
+    if [ -f "$STATE_DIR/tun2socks.pid" ]; then
+        kill "$(cat "$STATE_DIR/tun2socks.pid")" 2>/dev/null || true
+        rm -f "$STATE_DIR/tun2socks.pid"
+    fi
+    ip route del 0.0.0.0/1 dev "$iface" 2>/dev/null || true
+    ip route del 128.0.0.0/1 dev "$iface" 2>/dev/null || true
+    if [ -f "$STATE_DIR/proxy-ip" ]; then
+        ip route del "$(cat "$STATE_DIR/proxy-ip")/32" 2>/dev/null || true
+        rm -f "$STATE_DIR/proxy-ip"
+    fi
+    ip link del dev "$iface" 2>/dev/null || true
+    rm -f "$STATE_DIR/iface" "$STATE_DIR/route"
+    echo "TUN $iface down"
+}
+
+wg_up() {
+    need_ip
+    local config="$1" iface="$2" wg_bin="$3"
+    [ -x "$wg_bin" ] || fail "wg binary is not executable: $wg_bin"
+    [ -f "$config" ] || fail "missing WireGuard config"
+
+    read -r gateway main_iface <<< "$(default_route)"
+    echo "$gateway $main_iface" > "$STATE_DIR/route"
+
+    ip link add dev "$iface" type wireguard || fail "could not create WireGuard interface"
+    "$wg_bin" setconf "$iface" "$config" || { ip link del "$iface" 2>/dev/null; fail "wg setconf failed"; }
+
+    awk -F'=' '/^Address[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2}' "$config" |
+    while IFS= read -r address; do
+        [ -n "$address" ] && ip addr add "$address" dev "$iface" 2>/dev/null || true
+    done
+
+    ip link set dev "$iface" up || fail "could not bring up $iface"
+
+    # Exclude the WireGuard endpoint so the encrypted packets can leave.
+    endpoint=$(awk -F'=' '/^Endpoint[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2}' "$config")
+    if [ -n "$endpoint" ] && [ -n "$gateway" ] && [ -n "$main_iface" ]; then
+        ep_host=${endpoint%:*}
+        ep_ip=$(getent ahostsv4 "$ep_host" 2>/dev/null | awk 'NR==1 {print $1}')
+        if [ -n "$ep_ip" ]; then
+            ip route replace "$ep_ip/32" via "$gateway" dev "$main_iface" 2>/dev/null || true
+            echo "$ep_ip" > "$STATE_DIR/proxy-ip"
+        fi
+    fi
+
+    awk -F'=' '/^AllowedIPs[[:space:]]*=/ {print $2}' "$config" |
+    while IFS= read -r allowed; do
+        allowed=$(echo "$allowed" | tr -d '[:space:]')
+        case "$allowed" in
+            0.0.0.0/0|::/0) ip route replace default dev "$iface" 2>/dev/null || true ;;
+            '') ;;
+            *) ip route replace "$allowed" dev "$iface" 2>/dev/null || true ;;
+        esac
+    done
+
+    dns=$(awk -F'=' '/^DNS[[:space:]]*=/ {gsub(/[[:space:]]/, "", $2); print $2; exit}' "$config")
+    dns_up "$iface" "${dns%%*,*}"
+    echo "$iface" > "$STATE_DIR/iface"
+    echo "WireGuard $iface up"
+}
+
+wg_down() {
+    local iface="$1"
+    dns_down "$iface"
+    if [ -f "$STATE_DIR/proxy-ip" ]; then
+        ip route del "$(cat "$STATE_DIR/proxy-ip")/32" 2>/dev/null || true
+        rm -f "$STATE_DIR/proxy-ip"
+    fi
+    ip link del dev "$iface" 2>/dev/null || true
+    rm -f "$STATE_DIR/iface" "$STATE_DIR/route"
+    echo "WireGuard $iface down"
+}
+
+case "${1:-}" in
+    tun-up)   shift; tun_up "$@" ;;
+    tun-down) shift; tun_down "$@" ;;
+    wg-up)    shift; wg_up "$@" ;;
+    wg-down)  shift; wg_down "$@" ;;
+    *) echo "usage: $0 {tun-up|tun-down|wg-up|wg-down} ..." >&2; exit 2 ;;
+esac

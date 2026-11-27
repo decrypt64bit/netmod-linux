@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NetMod
+GenericName=VPN Client
+Comment=Independent Linux VPN client (Xray, WireGuard, SSH, DNSTT)
+Exec=netmod-linux
+Icon=netmod-linux
+Terminal=false
+Categories=Network;Internet;
+Keywords=VPN;Proxy;Xray;SSH;WireGuard;
+StartupNotify=true
